@@ -1,0 +1,79 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Làng Chợ Nổi</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f4c46;color:#fff8e1;font:16px/1.4 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+h1{font:700 40px Georgia,serif;color:#ffd54a;margin:24px 0 8px}h2{margin:4px 0;color:#ffd54a}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 14px;background:#ffd54a;color:#3b2406;margin:3px}
+button:disabled{opacity:.4}.to{display:block;width:100%;margin:10px 0;padding:14px}
+.hang{display:flex;align-items:center;gap:6px;border-bottom:1px solid #2d6f67;padding:8px 0}.hang span{flex:1}
+canvas{width:100%;border-radius:12px;touch-action:manipulation}#kho{display:grid;grid-template-columns:1fr 1fr}input{width:100%}
+</style></head><body><main id="m"></main><script>
+const H={chuoi:{ten:'Chuối',i:'🍌',n:2,b:4,han:3,mo:1,w:5},dua:{ten:'Dừa',i:'🥥',n:4,b:7,han:5,mo:1,w:4},xoai:{ten:'Xoài',i:'🥭',n:6,b:11,han:2,mo:3,w:3},sau:{ten:'Sầu riêng',i:'🍈',n:20,b:38,han:2,mo:7,w:1}};
+const NC={khoang:['Khoang lớn hơn','Chứa 35 món thay vì 20',150],mai:['Mái che','Hàng để thêm 1 ngày',200],beo:['Cây bẹo cao','Nhiều khách ghé hơn',250]};
+const KEY='langchonoi1',m=document.getElementById('m');let S,raf;
+const moi=()=>({xu:50,ngay:1,kho:[],nc:{},he:1,gia:null,vua:null,chi:0});
+const doc=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const luu=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const mo=()=>Object.keys(H).filter(k=>H[k].mo<=S.ngay);
+const co=k=>S.kho.filter(l=>l.k==k).reduce((a,l)=>a+l.sl,0);
+const tong=()=>S.kho.reduce((a,l)=>a+l.sl,0),suc=()=>S.nc.khoang?35:20;
+const ve=h=>{cancelAnimationFrame(raf);m.innerHTML=h;scrollTo(0,0)};
+const nut=(t,f,c='',d)=>`<button class="${c}" onclick="${f}" ${d?'disabled':''}>${t}</button>`;
+function chinh(){const c=doc();ve(`<h1>Làng Chợ Nổi</h1><p>Một chiếc xuồng, 50 xu, và cả dòng sông để buôn bán.</p>
+${c?nut(`Chơi tiếp (ngày ${c.ngay}, ${c.xu} xu)`,'S=doc();vua()','to'):''}${nut('Chơi mới','choiMoi()','to')}`)}
+function choiMoi(){if(doc()&&!this.chac){this.chac=1;event.target.textContent='Bấm lần nữa để xóa bản lưu';return}this.chac=0;S=moi();vua()}
+function vua(){
+ if(!S.gia){S.gia={};S.vua={};S.chi=0;for(const k in H){S.gia[k]=Math.max(1,Math.round(H[k].n*(.8+Math.random()*.4)));S.vua[k]=1000}}
+ let cuu='';if(S.xu<2&&!tong()){S.xu+=10;cuu='<p>Bà con cho bạn 10 xu làm lại vốn.</p>'}
+ luu();ve(`<h2>Vựa, ngày ${S.ngay}</h2><p>💰 ${S.xu} xu, xuồng ${tong()}/${suc()}</p>${cuu}
+ ${mo().map(k=>`<div class="hang"><span>${H[k].i} <b>${H[k].ten}</b><br><small>Nhập ${S.gia[k]}, bán ${H[k].b}. Có ${co(k)}</small></span>${[1,5].map(n=>nut('+'+n,`mua('${k}',${n})`,'',S.xu<S.gia[k]||tong()>=suc())).join('')}</div>`).join('')}
+ ${nut('Chèo ra sông bán hàng','song()','to',!tong())}${nut('Về màn chính','chinh()')}`)}
+function mua(k,n){n=Math.min(n,suc()-tong(),Math.floor(S.xu/S.gia[k]),S.vua[k]);if(n<1)return;
+ S.xu-=n*S.gia[k];S.chi+=n*S.gia[k];S.vua[k]-=n;const han=H[k].han+(S.nc.mai?1:0),l=S.kho.find(l=>l.k==k&&l.han==han);
+ l?l.sl+=n:S.kho.push({k,han,sl:n});const y=scrollY;vua();scrollTo(0,y)}
+let G;
+function song(){
+ ve(`<h2 id="tt"></h2><canvas id="cv" width="360" height="360"></canvas><div id="bao">Chạm vào ghe khách, rồi bấm đúng món họ cần.</div><div id="kho"></div>
+ <label>Giá bán: <b id="pt">${Math.round(S.he*100)}%</b><input type="range" min="80" max="160" step="10" value="${S.he*100}" oninput="S.he=this.value/100;pt.textContent=this.value+'%'"></label>${nut('Nghỉ bán sớm','tongKet()','to')}`);
+ G={t:90,cho:1,khach:[null,null,null],chon:-1,thu:0,ban:0};
+ const cv=document.getElementById('cv'),x=cv.getContext('2d');
+ cv.onclick=e=>{const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)*360/r.width,py=(e.clientY-r.top)*360/r.height;
+  G.khach.forEach((c,i)=>{if(c&&Math.hypot(px-c.x,py-vt[i][1])<55)G.chon=i})};
+ nutKho();let truoc=performance.now();
+ const vong=now=>{const dt=Math.min(.1,(now-truoc)/1000);truoc=now;G.t-=dt;G.cho-=dt;
+  const i=G.khach.indexOf(null);if(G.cho<=0&&i>=0&&G.t>8){den(i);G.cho=(S.nc.beo?3:5)+Math.random()*3}
+  G.khach.forEach((c,i)=>{if(!c)return;c.x+=(vt[i][0]-c.x)*dt*3;c.kien-=dt;if(c.kien<=0){G.khach[i]=null;bao.textContent='Khách chờ lâu quá, đi mất.'}});
+  ve2d(x,now);tt.textContent=`💰 ${S.xu} xu, còn ${Math.ceil(Math.max(0,G.t))} giây`;
+  if(G.t<=0)return tongKet();raf=requestAnimationFrame(vong)};
+ raf=requestAnimationFrame(vong)}
+const vt=[[75,80],[285,155],[85,290]];
+function den(i){if(Math.random()<(S.he-1.1)*2){bao.textContent='Khách xem giá rồi chèo đi: mắc quá!';return}
+ const ds=mo().flatMap(k=>Array(H[k].w).fill(k)),can=[];for(let n=1+Math.random()*3|0;n>0;n--)can.push(ds[Math.random()*ds.length|0]);
+ const max=18+can.length*5;G.khach[i]={x:i==1?420:-60,can,max,kien:max}}
+function nutKho(){document.getElementById('kho').innerHTML=mo().map(k=>nut(`${H[k].i} ${H[k].ten} (${co(k)})`,`dua('${k}')`,'',!co(k))).join('')}
+function dua(k){const c=G.khach[G.chon];if(!c){bao.textContent='Chạm vào một ghe khách trước.';return}
+ const j=c.can.indexOf(k);if(j<0){c.kien-=3;bao.textContent='Không phải món này!';return}
+ const l=S.kho.filter(l=>l.k==k&&l.sl>0).sort((a,b)=>a.han-b.han)[0];if(!l)return;
+ l.sl--;c.can.splice(j,1);let t=Math.round(H[k].b*S.he);G.ban++;
+ if(!c.can.length){const th=c.kien>c.max/2?2:0;t+=th;G.khach[G.chon]=null;G.chon=-1;bao.textContent=th?'Nhanh quá! Thưởng 2 xu.':'Cảm ơn nghen!'}
+ S.xu+=t;G.thu+=t;nutKho()}
+function ghe(x,px,py,mau){x.fillStyle=mau;x.beginPath();x.ellipse(px,py,52,19,0,0,7);x.fill();x.fillStyle='#f3dfa2';x.beginPath();x.arc(px-22,py,11,0,7);x.fill()}
+function ve2d(x,now){x.fillStyle='#b9825a';x.fillRect(0,0,360,360);x.strokeStyle='#dcae82';x.lineWidth=2;
+ for(let y=(now/60)%45;y<360;y+=45){x.beginPath();x.moveTo(20,y);x.quadraticCurveTo(180,y+14,340,y);x.stroke()}
+ x.fillStyle='#3f7d3a';x.fillRect(0,0,12,360);x.fillRect(348,0,12,360);ghe(x,245,300,'#6d3b18');
+ x.textAlign='center';x.font='18px sans-serif';x.fillStyle='#fff';x.fillText('Xuồng của bạn',245,340);
+ G.khach.forEach((c,i)=>{if(!c)return;const y=vt[i][1];ghe(x,c.x,y,i==G.chon?'#ffd54a':'#5a4632');
+  x.fillStyle='#fff8e1';x.fillRect(c.x-45,y-58,90,32);x.font='20px sans-serif';x.fillStyle='#000';x.fillText(c.can.map(k=>H[k].i).join(''),c.x,y-35);
+  x.fillStyle=c.kien>c.max/3?'#2e7d32':'#c62828';x.fillRect(c.x-45,y-26,90*Math.max(0,c.kien/c.max),5)})}
+function tongKet(){
+ let hu=0;S.kho.forEach(l=>{l.han--;if(l.han<1){hu+=l.sl;l.sl=0}});S.kho=S.kho.filter(l=>l.sl>0);
+ const r={thu:G.thu,chi:S.chi,ban:G.ban,hu};S.ngay++;S.gia=null;S.chi=0;luu();xem(r)}
+function xem(r){ve(`<h2>Hết ngày ${S.ngay-1}</h2><p>Bán ${r.ban} món, thu ${r.thu} xu.<br>Tiền nhập hàng: ${r.chi} xu.<br><b>Lời/lỗ: ${r.thu-r.chi} xu.</b><br>Hàng hư bỏ: ${r.hu}.<br>Bạn có ${S.xu} xu.</p>
+ <h2>Nâng cấp</h2>${Object.entries(NC).map(([k,[t,d,g]])=>`<div class="hang"><span><b>${t}</b><br><small>${d}</small></span>${nut(S.nc[k]?'Đã có':g+' xu',`nang('${k}',${JSON.stringify(r).replace(/"/g,'&quot;')})`,'',S.nc[k]||S.xu<g)}</div>`).join('')}
+ ${nut('Sang ngày '+S.ngay,'vua()','to')}`)}
+function nang(k,r){S.xu-=NC[k][2];S.nc[k]=1;if(k=='mai')S.kho.forEach(l=>l.han++);luu();xem(r)}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+chinh();
+</script></body></html>
